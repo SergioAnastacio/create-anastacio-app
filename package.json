@@ -1,6 +1,6 @@
 {
 	"name": "create-anastacio-app",
-	"version": "0.0.9",
+	"version": "0.0.10",
 	"description": "Scaffold Anastacio starter projects from interactive templates.",
 	"main": "./bin/create.js",
 	"type": "module",

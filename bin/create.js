@@ -6,11 +6,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import inquirer from "inquirer";
 
-// Obtener la ruta del directorio actual
+const DEFAULT_ANASTACIO_VERSION = "0.0.54";
+
 const __filename = fileURLToPath(import.meta.url);
-// Obtener la ruta del directorio del script
 const __dirname = path.dirname(__filename);
-// Función para copiar recursivamente un directorio
+
 function copyRecursiveSync(src, dest) {
 	const exists = fs.existsSync(src);
 	const stats = exists && fs.statSync(src);
@@ -28,16 +28,13 @@ function copyRecursiveSync(src, dest) {
 	}
 }
 
-async function createApp(appName) {
-	// Obtener la ruta absoluta del directorio de la aplicación
+async function createApp(appName, options = {}) {
 	const targetPath = path.resolve(process.cwd(), appName);
-	// Verificar si el directorio ya existe
 	if (fs.existsSync(targetPath)) {
 		console.error(`Error: Directory ${appName} already exists.`);
 		process.exit(1);
 	}
 
-	// Seleccionar el template a utilizar
 	const { template } = await inquirer.prompt([
 		{
 			type: "list",
@@ -47,28 +44,21 @@ async function createApp(appName) {
 		},
 	]);
 
+	const anastacioVersion = await resolveAnastacioVersion(
+		options.anastacioVersion,
+	);
 	const templatePath = path.resolve(__dirname, `../templates/${template}`);
 
 	copyRecursiveSync(templatePath, targetPath);
-
-	// Renombrar gitignore.template a .gitignore si existe
-	const gitignorePath = path.join(targetPath, "gitignore.template");
-	if (fs.existsSync(gitignorePath)) {
-		fs.renameSync(gitignorePath, path.join(targetPath, ".gitignore"));
-	}
-
-	// Renombrar tsconfig.json.template a tsconfig.json si existe
-	const tsconfigPath = path.join(targetPath, "tsconfig.json.template");
-	if (fs.existsSync(tsconfigPath)) {
-		fs.renameSync(tsconfigPath, path.join(targetPath, "tsconfig.json"));
-	}
+	renameTemplateFile(targetPath, "gitignore.template", ".gitignore");
+	renameTemplateFile(targetPath, "tsconfig.json.template", "tsconfig.json");
 
 	console.log(
 		`Project ${appName} created successfully using the ${template} template.`,
 	);
+	console.log(`Using anastacio-beta@^${anastacioVersion}`);
 	console.log("Creating package.json...");
 
-	// Crear el archivo package.json
 	const packageJson = {
 		name: appName,
 		version: "1.0.0",
@@ -87,7 +77,7 @@ async function createApp(appName) {
 		license: "ISC",
 		description: "",
 		dependencies: {
-			"anastacio-beta": "^0.0.51",
+			"anastacio-beta": `^${anastacioVersion}`,
 			"@biomejs/biome": "latest",
 			colors: "^1.4.0",
 			cssnano: "^7.0.6",
@@ -108,30 +98,25 @@ async function createApp(appName) {
 		},
 	};
 
-	const dependenciesToAsk = ["colors"];
-	// Preguntar al usuario si desea incluir las dependencias
-	for (const dep of dependenciesToAsk) {
+	for (const dep of ["colors"]) {
 		const answer = await inquirer.prompt([
 			{
 				type: "confirm",
 				name: "include",
 				message: `Do you want to include ${dep}?`,
-				default: true, // Ponemos el default en true para mayor comodidad
+				default: true,
 			},
 		]);
-		// agregamos las dependencias que quiere el usuario al package.json
 		if (answer.include) {
 			packageJson.dependencies[dep] = "latest";
 		}
 	}
 
-	// Escribir el archivo package.json
 	fs.writeFileSync(
 		path.join(targetPath, "package.json"),
 		JSON.stringify(packageJson, null, 2),
 	);
 
-	// Preguntar al usuario si desea agregar un repositorio remoto
 	const { remoteUrl } = await inquirer.prompt([
 		{
 			type: "input",
@@ -140,42 +125,112 @@ async function createApp(appName) {
 		},
 	]);
 
-	// Instalar las dependencias
 	console.log("Installing dependencies...");
 	execSync("npm install", { cwd: targetPath, stdio: "inherit" });
 	console.log("Dependencies installed.");
 
 	console.log("Initializing git repository...");
-
-	// Iniciamos el repo / aderimos los archivos / hacemos el primer commit / si tenemos la url del origen empujamos
-	execSync("git init", { cwd: targetPath, stdio: "inherit" }); // Inicializamos el repositorio git
-	execSync("git add .", { cwd: targetPath, stdio: "inherit" }); // Agregamos todos los archivos
+	execSync("git init", { cwd: targetPath, stdio: "inherit" });
+	execSync("git add .", { cwd: targetPath, stdio: "inherit" });
 	execSync('git commit -m "Initial commit"', {
 		cwd: targetPath,
 		stdio: "inherit",
-	}); // Realizamos el primer commit
-	execSync("git branch -M main", { cwd: targetPath, stdio: "inherit" }); // Renombramos la rama master a main
+	});
+	execSync("git branch -M main", { cwd: targetPath, stdio: "inherit" });
 	if (remoteUrl) {
 		execSync(`git remote add origin ${remoteUrl}`, {
 			cwd: targetPath,
 			stdio: "inherit",
-		}); // Agregamos el origen
-		execSync("git push -u origin main", { cwd: targetPath, stdio: "inherit" }); // Empujamos los cambios al origen
+		});
+		execSync("git push -u origin main", { cwd: targetPath, stdio: "inherit" });
 	}
 	console.log("Git repository initialized.");
 
 	console.log("To get started, run:");
 	console.log(`cd ${appName}`);
 	console.log("npm start");
-	// Mostrar mensaje de que se divierta codificando :D!
 	console.log("Happy Coding!");
 }
 
-// Obtener el nombre de la aplicación desde los argumentos de la línea de comandos
+async function resolveAnastacioVersion(cliVersion) {
+	if (cliVersion && cliVersion !== "latest") {
+		return cliVersion;
+	}
+
+	const detectedVersion = getLatestPublishedAnastacioVersion();
+	const defaultVersion = detectedVersion ?? DEFAULT_ANASTACIO_VERSION;
+
+	if (cliVersion === "latest") {
+		return defaultVersion;
+	}
+
+	const { shouldUseLatest } = await inquirer.prompt([
+		{
+			type: "confirm",
+			name: "shouldUseLatest",
+			message: `Use detected latest anastacio-beta version (${defaultVersion})?`,
+			default: true,
+		},
+	]);
+
+	if (shouldUseLatest) {
+		return defaultVersion;
+	}
+
+	const { manualVersion } = await inquirer.prompt([
+		{
+			type: "input",
+			name: "manualVersion",
+			message: "Enter the Anastacio version to use:",
+			default: defaultVersion,
+			validate(value) {
+				return value.trim().length > 0 || "Please enter a version.";
+			},
+		},
+	]);
+
+	return manualVersion.trim();
+}
+
+function getLatestPublishedAnastacioVersion() {
+	try {
+		return execSync("npm view anastacio-beta version --json", {
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		})
+			.trim()
+			.replace(/^"|"$/g, "");
+	} catch {
+		console.warn(
+			`Warning: unable to detect the latest anastacio-beta version. Falling back to ${DEFAULT_ANASTACIO_VERSION}.`,
+		);
+		return null;
+	}
+}
+
+function renameTemplateFile(targetPath, sourceName, destinationName) {
+	const sourcePath = path.join(targetPath, sourceName);
+	if (fs.existsSync(sourcePath)) {
+		fs.renameSync(sourcePath, path.join(targetPath, destinationName));
+	}
+}
+
+function parseCliOptions(argv) {
+	const options = {};
+	for (let index = 0; index < argv.length; index += 1) {
+		const current = argv[index];
+		if (current === "--anastacio-version") {
+			options.anastacioVersion = argv[index + 1];
+			index += 1;
+		}
+	}
+	return options;
+}
+
 const appName = process.argv[2];
-if (!appName) {
+if (!appName || appName.startsWith("--")) {
 	console.error("Error: Please provide a name for your app.");
 	process.exit(1);
 }
 
-createApp(appName);
+createApp(appName, parseCliOptions(process.argv.slice(3)));
