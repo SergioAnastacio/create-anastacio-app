@@ -1,0 +1,21 @@
+# Node.js 
+node_modules/ 
+npm-debug.log 
+yarn-error.log 
+.env 
+.DS_Store 
+dist/ 
+build/ 
+coverage/ 
+*.log
+package-lock.json
+# Jest test files
+**/__tests__/
+**/__mocks__/
+*.test.js
+*.test.jsx
+*.test.ts
+*.test.tsx
+
+# Playground files
+playground/

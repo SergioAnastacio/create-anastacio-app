@@ -1,0 +1,44 @@
+{
+	"name": "create-anastacio-app",
+	"version": "0.0.9",
+	"description": "Scaffold Anastacio starter projects from interactive templates.",
+	"main": "./bin/create.js",
+	"type": "module",
+	"bin": {
+		"create-anastacio-app": "./bin/create.js"
+	},
+	"scripts": {
+		"lint": "oxlint bin",
+		"format": "biome format bin README.md package.json .github --write",
+		"format:check": "biome check bin README.md package.json .github",
+		"prepublishOnly": "npm run lint && npm run format:check"
+	},
+	"keywords": [
+		"anastacio",
+		"scaffold",
+		"cli",
+		"templates"
+	],
+	"author": "Sergio Anastacio",
+	"license": "MIT",
+	"homepage": "https://github.com/SergioAnastacio/create-anastacio-app#readme",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/SergioAnastacio/create-anastacio-app"
+	},
+	"bugs": {
+		"url": "https://github.com/SergioAnastacio/create-anastacio-app/issues"
+	},
+	"files": [
+		"bin",
+		"templates",
+		"README.md"
+	],
+	"dependencies": {
+		"inquirer": "^12.0.1"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.4.2",
+		"oxlint": "^1.56.0"
+	}
+}

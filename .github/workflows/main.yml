@@ -1,0 +1,11 @@
+name: legacy-main-ci
+
+on:
+  workflow_dispatch:
+
+jobs:
+  migrated:
+    runs-on: ubuntu-latest
+    steps:
+      - name: CI migrated to ci.yml
+        run: echo "This workflow has been superseded by .github/workflows/ci.yml"
